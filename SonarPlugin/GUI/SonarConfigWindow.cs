@@ -1049,17 +1049,6 @@ namespace SonarPlugin.GUI
                 }
                 if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{Loc.Localize("AboutSonarSupport", "Ask questions and report bugs at the Sonar Support Discord Server.\nNote that Sonar Support is not provided in the goat place's discord.")}");
 
-                ImGui.SameLine();
-
-                if (ImGui.Button($"{Loc.Localize("AboutSonarPatreonButton", "Sonar Patreon")}##SonarPatreon"))
-                {
-                    this._tasker.AddTask(Task.Run(() => { ShellExecute("https://www.patreon.com/ffxivsonar"); }));
-                }
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip($"{Loc.Localize("AboutSonarPatreon", "Support Sonar on Patreon.\nEarnings will be used for the hosting costs of the Sonar Server and Discord Bots.")}");
-                // Earnings will be used for the Sonar server and discord bots hosting costs.
-                // Earnings will be used for the Sonar Server and Discord Bot hosting costs.
-                // Earnings will be used for the hosting costs of the Sonar Server and Discord Bots.
-
                 ImGui.Spacing(); ImGui.Separator(); ImGui.Spacing();
 
                 ImGui.Text($"{Loc.Localize("SonarStatus", "Sonar Status")}: "); ImGui.SameLine();

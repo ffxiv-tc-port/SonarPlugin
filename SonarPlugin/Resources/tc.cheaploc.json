@@ -8,12 +8,6 @@
   "AboutSonarDiscordButton": {
     "message": "Sonar 支援 Discord"
   },
-  "AboutSonarPatreon": {
-    "message": "在 Patreon 上支持 Sonar。\n所得將用於支付 Sonar 伺服器與 Discord 機器人的主機費用。"
-  },
-  "AboutSonarPatreonButton": {
-    "message": "Sonar Patreon 贊助"
-  },
   "AboutSonarSupport": {
     "message": "請至 Sonar 支援 Discord 伺服器提問或回報問題。\n請注意，goat place 的 Discord 並不提供 Sonar 支援。"
   },
