@@ -41,7 +41,8 @@ namespace SonarPlugin.Trackers
             this.HuntsTracker = hunts;
             this.FatesTracker = fates;
 
-            foreach (var rank in Enum.GetValues<HuntRank>()) this._huntViews[rank] = hunts.CreateView(state => this.HuntViewPredicate(state, rank));
+            // Fate／Event（0x80 位元）不是危險標的等級，那兩個視圖永遠是空的、每個 tick 白跑一次。
+            foreach (var rank in Enum.GetValues<HuntRank>().Where(rank => ((int)rank & 0x80) == 0)) this._huntViews[rank] = hunts.CreateView(state => this.HuntViewPredicate(state, rank));
             this._fateView = fates.CreateView(this.FateViewPredicate);
         }
 
@@ -98,7 +99,7 @@ namespace SonarPlugin.Trackers
 
         public void Dispose()
         {
-            foreach (var rank in Enum.GetValues<HuntRank>()) this._huntViews[rank].Dispose();
+            foreach (var view in this._huntViews.Values) view.Dispose();
             this._fateView.Dispose();
         }
     }
