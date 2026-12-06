@@ -43,6 +43,7 @@ namespace Sonar.Connections
         private volatile int _failCount;
         private volatile bool _reconnect;
         private int? _lastExceptionTicks;
+        private int? _lastSocketExceptionTicks;
 
         private SonarClient Client { get; }
 
@@ -154,19 +155,20 @@ namespace Sonar.Connections
             catch { /* Swallow */ }
         }
 
-        private Task ConnectAttemptTask(CancellationToken runToken)
+        // async 才接得到連線嘗試的非同步失敗（呼叫端只 ObserveException，原本全被吞掉）；取網址仍在第一個 await 之前。
+        private async Task ConnectAttemptTask(CancellationToken runToken)
         {
             var url = this._urls.GetRandomUrl(this._reconnect || this._failCount >= FailureThreshold, this._reconnect);
             try
             {
-                return url.Type switch
+                await (url.Type switch
                 {
                     ConnectionType.WebSocket => this.ConnectionAttemptWebSocket(url, runToken),
                     ConnectionType.SignalR => this.ConnectionAttemptSignalR(url, runToken),
                     _ => throw new ArgumentException($"Invalid Connection Type for {url.Key}: {url.Type}")
-                };
+                }).ConfigureAwait(false);
             }
-            catch (OperationCanceledException) { /* Swallow */ }
+            catch (OperationCanceledException) when (runToken.IsCancellationRequested) { /* Stopping */ }
             catch (Exception ex)
             {
                 // Only log exception if not connected.
@@ -182,7 +184,6 @@ namespace Sonar.Connections
                     }
                 }
             }
-            return Task.CompletedTask;
         }
 
         [SuppressMessage("Reliability", "CA2000", Justification = "Ownership passed to SonarSocket.")]
@@ -280,6 +281,7 @@ namespace Sonar.Connections
             socket.RawReceived += this.SocketRawHandler;
             socket.MessageReceivedAsync += this.SocketMessageHandler;
             socket.TextReceived += this.SocketTextHandler;
+            socket.Exception += this.SocketExceptionHandler;
             // socket.Start() // NOTE: This is now done at the attempt tasks
         }
 
@@ -300,6 +302,16 @@ namespace Sonar.Connections
             socket.RawReceived -= this.SocketRawHandler;
             socket.MessageReceivedAsync -= this.SocketMessageHandler;
             socket.TextReceived -= this.SocketTextHandler;
+            socket.Exception -= this.SocketExceptionHandler;
+        }
+
+        private void SocketExceptionHandler(ISonarSocket socket, Exception ex)
+        {
+            var currentTicks = System.Environment.TickCount;
+            var lastTicks = this._lastSocketExceptionTicks;
+            if (lastTicks is not null && (currentTicks - lastTicks) < ExceptionLogIntervalMs) return;
+            this._lastSocketExceptionTicks = currentTicks;
+            this.Client.LogWarning(ex, "Sonar socket exception");
         }
 
         private void SocketTextHandler(ISonarSocket socket, string arg2)
