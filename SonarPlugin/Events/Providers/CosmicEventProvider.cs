@@ -151,7 +151,7 @@ namespace SonarPlugin.Events.Providers
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            this.Framework.Tick += this.FrameworkTick;
+            // 刻意不訂 Tick：上游還沒做完，每 400 ms 讀原生 agent 的結果沒有任何人用。上游補完再開。
             return Task.CompletedTask;
         }
 
