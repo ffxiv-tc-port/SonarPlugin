@@ -18,13 +18,42 @@ namespace Sonar.Data
     public static class Database
     {
         private static readonly SonarLanguage[] s_languages = [..Enum.GetValues<SonarLanguage>().Where(language => language is not SonarLanguage.Default)];
+        private static readonly System.Threading.Lock s_patchLock = new();
+        private static Action<SonarDb>? s_patcher;
         private static Lazy<SonarDb> s_db = new(LoadEmbeddedDb);
         private static SonarLanguage s_defaultLanguage = SonarLanguage.English;
 
         internal static SonarDb Instance
         {
             get => s_db.Value;
-            set => s_db = new(value);
+            set
+            {
+                lock (s_patchLock)
+                {
+                    ApplyPatcher(value, s_patcher);
+                    s_db = new(value);
+                }
+            }
+        }
+
+        /// <summary>登記一個修補：之後每份資料庫在公開前套用，目前那份也立刻補一次。</summary>
+        /// <remarks>
+        /// 讀者在別的執行緒無鎖讀已公開的資料庫 ⇒ 修補只能整個換掉列上的物件（例如換上建好的
+        /// <see cref="LanguageStrings"/>），不可就地改任何集合。修補必須可重複套用。
+        /// </remarks>
+        public static void SetPatcher(Action<SonarDb>? patcher)
+        {
+            lock (s_patchLock) s_patcher = patcher;
+            if (patcher is null) return;
+            var db = Instance; // 鎖外取：延遲載入本身也會拿這把鎖
+            lock (s_patchLock) ApplyPatcher(db, patcher);
+        }
+
+        private static void ApplyPatcher(SonarDb db, Action<SonarDb>? patcher)
+        {
+            if (patcher is null) return;
+            try { patcher(db); }
+            catch { /* 修補自己記錄失敗；沒補到的資料庫照樣可用 */ }
         }
 
         internal static void Reset()
@@ -41,6 +70,7 @@ namespace Sonar.Data
             stream.ReadExactly(bytes, 0, bytes.Length);
             var db = SonarSerializer.DeserializeData<SonarDb>(bytes);
             db.Freeze();
+            lock (s_patchLock) ApplyPatcher(db, s_patcher);
 
             DbLoaded?.SafeInvoke(db);
             return db;
@@ -91,7 +121,16 @@ namespace Sonar.Data
             }
 
             if (language is SonarLanguage.Default) language = SonarLanguage.English;
-            if (!languages.Contains(language)) return languages.First();
+            if (!languages.Contains(language))
+            {
+                // 缺繁中時先退簡中、再退英文；資料裡的第一個語言多半是日文，排最後。
+                if (language is SonarLanguage.ChineseTraditional)
+                {
+                    if (languages.Contains(SonarLanguage.ChineseSimplified)) return SonarLanguage.ChineseSimplified;
+                    if (languages.Contains(SonarLanguage.English)) return SonarLanguage.English;
+                }
+                return languages.First();
+            }
             return language;
         }
 

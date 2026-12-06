@@ -53,6 +53,9 @@ namespace SonarPlugin
             this.Data = this._container.Resolve<IDataManager>();
             this.DalamudVersion = this._container.Resolve<DalamudVersionInfo>();
             this.Logger = this._container.Resolve<ILogger<SonarPluginIoC>>();
+
+            // 要在任何服務讀資料庫之前（搜尋索引、提供者建構時就讀名字）。
+            TcGameNames.Install(this.Data, this.Logger);
         }
 
         private SonarClient CreateSonarClient()
