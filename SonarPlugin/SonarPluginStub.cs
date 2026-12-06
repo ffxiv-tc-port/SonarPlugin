@@ -74,7 +74,7 @@ namespace SonarPlugin
             Task.Factory.StartNew(this.InitializeSonar, CancellationToken.None, TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
         }
 
-        private static string LoadCommandsWarning => CheapLoc.Loc.Localize("SonarLoadCommandsWarning", "WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! Use /sonaron, /sonaroff, /sonarenable and /sonardisable instead.");
+        private static string LoadCommandsWarning => CheapLoc.Loc.Localize("SonarLoadCommandsWarning", "WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! To disable Sonar use the Dalamud plugin installer; to connect, use \"Connect to Sonar server\" in the Sonar settings.");
 
         private void SonarLoadCommand(string? _ = null, string? __ = null)
         {

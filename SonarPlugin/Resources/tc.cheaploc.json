@@ -375,7 +375,7 @@
     "message": "Sonar 將持續自動嘗試重新連線"
   },
   "SonarLoadCommandsWarning": {
-    "message": "警告：/sonarload、/sonarunload 與 /sonarreload 尚未修復！請改用 /sonaron、/sonaroff、/sonarenable 與 /sonardisable。"
+    "message": "警告：/sonarload、/sonarunload 與 /sonarreload 尚未修復！要停用 Sonar 請到 Dalamud 插件管理員；要連線請到 Sonar 設定的「連線 Sonar 伺服器」。"
   },
   "SonarLogLevelDebug": {
     "message": "偵錯"
