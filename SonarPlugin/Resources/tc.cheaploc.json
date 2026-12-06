@@ -29,6 +29,21 @@
   "AudienceJurisdictionText": {
     "message": "受眾"
   },
+  "ChatFatePrefix": {
+    "message": "F.A.T.E.：{0} "
+  },
+  "ChatFatePreparation": {
+    "message": " （準備中）"
+  },
+  "ChatFateRunning": {
+    "message": " （進度 {0}%，剩餘 {1}）"
+  },
+  "ChatHuntRankPrefix": {
+    "message": "{1}：{2} "
+  },
+  "ChatRelayKilled": {
+    "message": " 已被擊倒"
+  },
   "CommandHelp_sonar": {
     "message": "開啟/關閉 Sonar 主視窗"
   },

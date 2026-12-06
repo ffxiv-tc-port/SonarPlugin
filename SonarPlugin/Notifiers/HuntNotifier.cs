@@ -93,7 +93,7 @@ namespace SonarPlugin.Notifiers
             var builder = new SeStringBuilder();
             if (this.Plugin.Configuration.EnableGameChatItalicFont) builder.AddItalicsOn();
             builder.AddSeString(relay.GetMapLinkSeString(cwIcon));
-            if (relay.IsDead()) builder.AddText(" was just killed");
+            if (relay.IsDead()) builder.AddText(CheapLoc.Loc.Localize("ChatRelayKilled", " was just killed"));
             if (this.Plugin.Configuration.EnableGameChatItalicFont) builder.AddItalicsOff();
 
             // This runs on the tracker's background task and on the socket receive loop, and
