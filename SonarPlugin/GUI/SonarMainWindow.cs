@@ -582,7 +582,7 @@ namespace SonarPlugin.GUI
                 ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 float progress = (float)relay.Progress / 100f;
                 ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetTextLineHeight() / 2 - 2f);
-                ImGui.ProgressBar(progress, new Vector2(180, 10), string.Empty);
+                ImGui.ProgressBar(progress, new Vector2(180, 10) * UiScale.Factor, string.Empty);
 
                 ImGui.Spacing();
                 ImGui.Spacing();

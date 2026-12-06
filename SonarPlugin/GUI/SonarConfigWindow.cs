@@ -1102,7 +1102,7 @@ namespace SonarPlugin.GUI
             ImGui.BeginChild("##debugTabScrollRegion");
             {
                 ImGui.Text(Loc.Localize("DebugVersionInformation", "Version Information"));
-                ImGui.BeginChild("##debugVersionInfo", new Vector2(0, 100 * ImGui.GetIO().FontGlobalScale), true, ImGuiWindowFlags.None);
+                ImGui.BeginChild("##debugVersionInfo", new Vector2(0, UiScale.Px(100)), true, ImGuiWindowFlags.None);
                 {
                     ImGui.Text($"{this.Stub.PluginName} v{Assembly.GetExecutingAssembly().GetName().Version}");
                     ImGui.Text($"Dalamud {this.DalamudVersion.Version} (Git: {this.DalamudVersion.GitHash})");
@@ -1125,7 +1125,7 @@ namespace SonarPlugin.GUI
                 ImGui.Spacing();
 
                 ImGui.Text(Loc.Localize("DebugPlayerTracker", "Player Tracker"));
-                ImGui.BeginChild("##DebugPlayerTracker", new Vector2(0, 35 * ImGui.GetIO().FontGlobalScale), true, ImGuiWindowFlags.None);
+                ImGui.BeginChild("##DebugPlayerTracker", new Vector2(0, UiScale.Px(35)), true, ImGuiWindowFlags.None);
                 {
                     ImGui.Text($"{Loc.Localize("DebugZone", "Zone")}: {this.Client.Meta.PlayerPosition}");
                 }
@@ -1133,7 +1133,7 @@ namespace SonarPlugin.GUI
                 ImGui.Spacing();
 
                 ImGui.Text(Loc.Localize("DebugHuntsTracker", "Hunts Tracker"));
-                ImGui.BeginChild("##DebugHuntTracker", new Vector2(0, 80 * ImGui.GetIO().FontGlobalScale), true, ImGuiWindowFlags.None);
+                ImGui.BeginChild("##DebugHuntTracker", new Vector2(0, UiScale.Px(80)), true, ImGuiWindowFlags.None);
                 {
                     ImGui.Text($"{Loc.Localize("DebugCount", "Count")}: {this.Client.Trackers.Hunts.Data.Count} | {Loc.Localize("DebugIndex", "Index")}: {this.Client.Trackers.Hunts.Data.IndexCount}");
 
@@ -1187,7 +1187,7 @@ namespace SonarPlugin.GUI
                 ImGui.Spacing();
 
                 ImGui.Text(Loc.Localize("DebugFatesTracker", "Fates Tracker"));
-                ImGui.BeginChild("##DebugFateTracker", new Vector2(0, 80 * ImGui.GetIO().FontGlobalScale), true, ImGuiWindowFlags.None);
+                ImGui.BeginChild("##DebugFateTracker", new Vector2(0, UiScale.Px(80)), true, ImGuiWindowFlags.None);
                 {
                     ImGui.Text($"{Loc.Localize("DebugCount", "Count")}: {this.Client.Trackers.Fates.Data.Count} | {Loc.Localize("DebugIndex", "Index")}: {this.Client.Trackers.Fates.Data.IndexCount}");
 

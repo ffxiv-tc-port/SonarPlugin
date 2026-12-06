@@ -108,7 +108,7 @@ namespace Sonar.Models
             }
             catch (Exception ex)
             {
-                return $"Unknown ({ex.GetType().Name}: {ex.Message})"; // No stack trace
+                return $"Unknown ({ex.GetType().Name})"; // 只送型別名：訊息可能帶本機路徑
             }
         }
     }

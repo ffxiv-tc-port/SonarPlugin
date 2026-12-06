@@ -5,12 +5,6 @@ namespace SonarPlugin.GUI
 {
     public static class SonarImGui
     {
-        public static float ScaledFloat(float value)
-        {
-            var scale = ImGui.GetIO().FontGlobalScale;
-            return value * scale;
-        }
-
         public static bool SliderInt(string label, int value, int min, int max, Action<int> onChange)
         {
             if (ImGui.SliderInt(label, ref value, min, max))

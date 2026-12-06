@@ -141,7 +141,7 @@ namespace SonarPlugin
                 Message = message
             };
             this.Chat.Print(entry);
-            this.Logger.Information("Sonar Message Received: {message}");
+            this.Logger.Information("Sonar Message Received: {Message}", message);
         }
 
         [SuppressMessage("Major Code Smell", "S112", Justification = "No suitable exception")]
