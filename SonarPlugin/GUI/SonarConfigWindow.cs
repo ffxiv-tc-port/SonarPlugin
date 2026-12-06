@@ -700,7 +700,7 @@ namespace SonarPlugin.GUI
         private void DrawHuntTabRankBasic(HuntRank rank)
         {
             ImGui.Text($"{this.rankStrings[rank]}");
-            ImGui.SameLine(125.5f * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(125.5f * UiScale.Factor);
 
             int index = this.jurisdictionKeys.IndexOf(this.Client.Configuration.HuntConfig.GetJurisdiction(ExpansionPack.ARealmReborn, rank));
             if (ImGui.Combo($"##hunt{rank}", ref index, this.jurisdictionNames, this.jurisdictionsCombo.Count))
@@ -728,7 +728,7 @@ namespace SonarPlugin.GUI
                     if (rank is HuntRank.SSMinion or HuntRank.SS && expansion <= ExpansionPack.Stormblood) continue;
 
                     ImGui.Text(this.expansionStrings[expansion]);
-                    ImGui.SameLine(125.0f * ImGui.GetIO().FontGlobalScale);
+                    ImGui.SameLine(125.0f * UiScale.Factor);
 
                     int index = this.jurisdictionKeys.IndexOf(this.Client.Configuration.HuntConfig.GetJurisdiction(expansion, rank));
                     if (ImGui.Combo($"##hunt{expansion}{rank}", ref index, this.jurisdictionNames, this.jurisdictionsCombo.Count))
