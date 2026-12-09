@@ -40,6 +40,7 @@ using SonarPlugin.Sounds;
 using DryIocAttributes;
 using SonarUtils.Threading;
 using System.Globalization;
+using TcUiKit;
 
 namespace SonarPlugin.GUI
 {
@@ -209,7 +210,7 @@ namespace SonarPlugin.GUI
             SonarImGui.Checkbox($"{ConfigLoc.ConnectToServer.GetLocString()}###connectToSonarServer", this.Plugin.Configuration.ConnectToSonarServer, this.Plugin.SetServerConnection);
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.ConnectToServerTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.ConnectToServerTooltip.GetLocString());
             }
 
             SonarImGui.Checkbox($"{ConfigLoc.GlobalContribute.GetLocString()}###globalContribute", this.Client.Configuration.Contribute.Global, value =>
@@ -220,7 +221,7 @@ namespace SonarPlugin.GUI
 
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.GlobalContributeTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.GlobalContributeTooltip.GetLocString());
             }
 
             this._save |= ImGui.Checkbox($"{ConfigWindowLoc.OverlaysVisibleByDefault.GetLocString()}###overlayVisibleByDefault", ref this.Plugin.Configuration.OverlayVisibleByDefault);
@@ -480,7 +481,7 @@ namespace SonarPlugin.GUI
 
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.ContributeTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.ContributeTooltip.GetLocString());
             }
 
             this.DrawContributeStatus();
@@ -493,7 +494,7 @@ namespace SonarPlugin.GUI
 
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.TrackAllTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.TrackAllTooltip.GetLocString());
             }
 
             using (var node = ImRaii.TreeNode($"{ConfigWindowLoc.ChatReportsConfig.GetLocString()}###huntChatConfig", ImGuiTreeNodeFlags.CollapsingHeader))
@@ -773,7 +774,7 @@ namespace SonarPlugin.GUI
 
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.ContributeTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.ContributeTooltip.GetLocString());
             }
 
             this.DrawContributeStatus();
@@ -786,7 +787,7 @@ namespace SonarPlugin.GUI
 
             if (ImGui.IsItemHovered())
             {
-                ImGui.SetTooltip(ConfigLoc.TrackAllTooltip.GetLocString());
+                TcUi.Tooltip(ConfigLoc.TrackAllTooltip.GetLocString());
             }
 
             using (var node = ImRaii.TreeNode($"{ConfigWindowLoc.ChatReportsConfig.GetLocString()}###fateChatConfig", ImGuiTreeNodeFlags.CollapsingHeader))

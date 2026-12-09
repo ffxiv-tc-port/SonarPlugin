@@ -16,6 +16,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading.Tasks;
+using TcUiKit;
 
 namespace SonarPlugin.GUI
 {
@@ -45,7 +46,11 @@ namespace SonarPlugin.GUI
             ImGui.Text(string.Format(CheapLoc.Loc.Localize("TrackerCounts", "Hunts: {0} | Fates: {1}"), this.Hunts.Data.GetIndexStates(this._indexWidget.IndexKey).Count, this.Fates.Data.GetIndexStates(this._indexWidget.IndexKey).Count));
             ImGui.Spacing();
             ImGui.Text(CheapLoc.Loc.Localize("TrackerCongratulations", "Congratulations finding this!"));
-            ImGui.TextWrapped(CheapLoc.Loc.Localize("TrackerUnderDevelopment", "Right now there's nothing useful in this window but I'll be working on this next release. In the meantime enjoy the filtering selector and hunt/fates counts"));
+            if (TcUi.InfoMarker())
+            {
+                using var tip = TcUi.BeginTooltip();
+                ImGui.TextUnformatted(CheapLoc.Loc.Localize("TrackerUnderDevelopment", "Right now there's nothing useful in this window but I'll be working on this next release. In the meantime enjoy the filtering selector and hunt/fates counts"));
+            }
         }
 
         public void Dispose()
