@@ -23,14 +23,14 @@
   <ItemGroup>
     <PackageReference Include="AG.NonBlocking" Version="2.1.1" />
     <PackageReference Include="InterlockedUtils" Version="1.0.1" />
-    <PackageReference Include="MessagePack" Version="3.1.6" />
-    <PackageReference Include="MessagePack.Annotations" Version="3.1.6" />
-    <PackageReference Include="MessagePackAnalyzer" Version="3.1.6">
+    <PackageReference Include="MessagePack" Version="3.1.9" />
+    <PackageReference Include="MessagePack.Annotations" Version="3.1.9" />
+    <PackageReference Include="MessagePackAnalyzer" Version="3.1.9">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.8" />
-    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.8" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.13" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.13" />
     <PackageReference Include="ZString" Version="2.6.0" />
   </ItemGroup>
 
