@@ -47,6 +47,8 @@ namespace SonarPlugin.GUI
     [SingletonReuse]
     public sealed class SonarMainWindow : IHostedService, IDisposable
     {
+        private static readonly HuntRank[] s_tabRanks = [.. Enum.GetValues<HuntRank>().Where(rank => rank != HuntRank.None && ((int)rank & 0x80) != 0x80).Reverse().Prepend(HuntRank.None)];
+
         private bool _visible; // used as ref
 
         [SuppressMessage("Minor Code Smell", "S2292", Justification = "Backing field is used with ref")]
@@ -77,7 +79,7 @@ namespace SonarPlugin.GUI
         private static Vector2 iconSize = new(16, 16);
         private const float detailLabelOffset = 100.0f;
 
-        private readonly IDalamudTextureWrap _redFlag;
+        private IDalamudTextureWrap _redFlag;
 
         public SonarMainWindow(SonarPlugin plugin, SonarClient client, RelayTrackerViews views, HuntNotifier huntsNotifier, FateNotifier fateNotifier, AetheryteManager aetherytes, MapTextureProvider mapTextures, ResourceHelper resources, PlaceholderFormatter formatter, IUiBuilder ui, IGameGui gameGui, IFramework framework, IDalamudPluginInterface pluginInterface, IPluginLog logger)
         {
@@ -97,11 +99,35 @@ namespace SonarPlugin.GUI
             this.Logger = logger;
 
             this._visible = this.Plugin.Configuration.OverlayVisibleByDefault;
-            this._redFlag = this.Resources.LoadIcon("redflag.png");
 
-            this.Logger.Information("Sonar Main Overlay Initialized");
+            // Use a cheap placeholder immediately; the real icon is decoded off the main thread
+            // and swapped in once ready, so texture decode/GPU upload never stalls the ctor (and plugin load).
+            this._redFlag = this.Resources.LoadFallbackIcon();
+            _ = this.LoadRedFlagIconAsync();
+
+            this.Logger.Debug("Sonar Main Overlay Initialized");
 
             this.PluginInterface.UiBuilder.OpenMainUi += this.OpenWindow;
+        }
+
+        private async Task LoadRedFlagIconAsync()
+        {
+            try
+            {
+                var icon = await this.Resources.LoadIconAsync("redflag.png").ConfigureAwait(false);
+                var old = this._redFlag;
+                // Publish on the framework thread so the swap can't race a concurrent Draw()
+                // (which also runs on the framework/render thread) mid-frame.
+                await this.Framework.RunOnFrameworkThread(() =>
+                {
+                    this._redFlag = icon;
+                    old.Dispose();
+                }).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                this.Logger.Error(ex, "Failed to load red flag icon asynchronously");
+            }
         }
 
         private void OpenWindow()
@@ -146,8 +172,8 @@ namespace SonarPlugin.GUI
         public void Draw()
         {
             if (!this.IsVisible) return;
-            ImGui.SetNextWindowSize(minimumWindowSize * ImGui.GetIO().FontGlobalScale, ImGuiCond.FirstUseEver);
-            ImGui.SetNextWindowSizeConstraints(minimumWindowSize * ImGui.GetIO().FontGlobalScale, maximumWindowSize * ImGui.GetIO().FontGlobalScale);
+            ImGui.SetNextWindowSize(minimumWindowSize * UiScale.Factor, ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSizeConstraints(minimumWindowSize * UiScale.Factor, maximumWindowSize * UiScale.Factor);
 
             ImGui.SetNextWindowBgAlpha(this.Plugin.Configuration.Opacity);
 
@@ -156,17 +182,18 @@ namespace SonarPlugin.GUI
 
             if (ImGui.Begin($"{MainWindowLoc.WindowTitle.GetLocString()}###SonarMainWindow", ref this._visible, windowFlags))
             {
-                ImGui.BeginChild("###SonarTabBarWindow", (new Vector2(0, 24)) * ImGui.GetIO().FontGlobalScale, false, ImGuiWindowFlags.AlwaysAutoResize | this.TabBarFlags);
+                ImGui.BeginChild("###SonarTabBarWindow", (new Vector2(0, 24)) * UiScale.Factor, false, ImGuiWindowFlags.AlwaysAutoResize | this.TabBarFlags);
                 if (ImGui.BeginTabBar("###SonarTabBar", ImGuiTabBarFlags.None))
                 {
-                    var ranks = Enum.GetValues<HuntRank>();
-                    foreach (var rank in ranks.Where(rank => rank != HuntRank.None && ((int)rank & 0x80) != 0x80).Reverse().Prepend(HuntRank.None))
+                    foreach (var rank in s_tabRanks)
                     {
                         if (!this.Plugin.Configuration.AllSRankSettings && (rank == HuntRank.SS || rank == HuntRank.SSMinion)) continue;
 
                         // TODO: Eventually localize these enum strings
-                        var tabText = rank == HuntRank.None ? $" {MainWindowLoc.AllTab.GetLocString()} ###SonarAllTab" : $" {rank.GetLocString()} ###Sonar{RelayType.Hunt}{rank}Tab";
-                        if (ImGui.BeginTabItem(tabText))
+                        var tabOpen = rank == HuntRank.None
+                            ? ImGui.BeginTabItem($" {MainWindowLoc.AllTab.GetLocString()} ###SonarAllTab")
+                            : ImGui.BeginTabItem($" {rank.GetLocString()} ###Sonar{RelayType.Hunt}{rank}Tab");
+                        if (tabOpen)
                         {
                             ImGui.EndTabItem();
                             this._huntRank = rank;
@@ -427,31 +454,31 @@ namespace SonarPlugin.GUI
                 var tex = this.MapTextures.GetMapTexture(zone?.MapResourcePath ?? string.Empty);
 
                 var position = ImGui.GetCursorScreenPos();
-                if (tex != null) ImGui.Image(tex.Handle, mapSize * ImGui.GetIO().FontGlobalScale);
-                else ImGui.Dummy(mapSize * ImGui.GetIO().FontGlobalScale);
+                if (tex != null) ImGui.Image(tex.Handle, mapSize * UiScale.Factor);
+                else ImGui.Dummy(mapSize * UiScale.Factor);
 
-                var offset = MapFlagUtils.FlagToPixel(zone?.Scale ?? 1.0f, relay.GetFlag()) * (mapSize.X / 2048 * ImGui.GetIO().FontGlobalScale);
-                ImGui.GetWindowDrawList().AddImage(_redFlag.Handle, position + (Vector2)offset - iconSize * ImGui.GetIO().FontGlobalScale, position + (Vector2)offset + iconSize * ImGui.GetIO().FontGlobalScale);
+                var offset = MapFlagUtils.FlagToPixel(zone?.Scale ?? 1.0f, relay.GetFlag()) * (mapSize.X / 2048 * UiScale.Factor);
+                ImGui.GetWindowDrawList().AddImage(_redFlag.Handle, position + (Vector2)offset - iconSize * UiScale.Factor, position + (Vector2)offset + iconSize * UiScale.Factor);
 
                 ImGui.EndGroup(); // End Map Group
 
-                ImGui.SameLine(0, 25 * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(0, 25 * UiScale.Factor);
 
                 // Details Group
                 ImGui.BeginGroup(); // Detail Group 
 
                 ImGui.Text(RelayDetailsLoc.ActorId.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.Text($"{relay.ActorId:X8}");
 
                 DrawDetailsGroup1(state);
 
                 ImGui.Text(RelayDetailsLoc.Rank.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.Text($"{relay.GetRank().GetLocString()}");
 
                 ImGui.Text(RelayDetailsLoc.Status.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.TextColored(statusColor, statusText);
 
                 ImGui.Spacing();
@@ -517,31 +544,31 @@ namespace SonarPlugin.GUI
                 var tex = this.MapTextures.GetMapTexture(zone?.MapResourcePath ?? string.Empty);
 
                 var position = ImGui.GetCursorScreenPos();
-                if (tex != null) ImGui.Image(tex.Handle, mapSize * ImGui.GetIO().FontGlobalScale);
-                else ImGui.Dummy(mapSize * ImGui.GetIO().FontGlobalScale);
+                if (tex != null) ImGui.Image(tex.Handle, mapSize * UiScale.Factor);
+                else ImGui.Dummy(mapSize * UiScale.Factor);
 
-                var offset = MapFlagUtils.FlagToPixel(zone?.Scale ?? 1.0f, relay.GetFlag()) * (mapSize.X / 2048 * ImGui.GetIO().FontGlobalScale);
-                ImGui.GetWindowDrawList().AddImage(_redFlag.Handle, position + (Vector2)offset - iconSize * ImGui.GetIO().FontGlobalScale, position + (Vector2)offset + iconSize * ImGui.GetIO().FontGlobalScale);
+                var offset = MapFlagUtils.FlagToPixel(zone?.Scale ?? 1.0f, relay.GetFlag()) * (mapSize.X / 2048 * UiScale.Factor);
+                ImGui.GetWindowDrawList().AddImage(_redFlag.Handle, position + (Vector2)offset - iconSize * UiScale.Factor, position + (Vector2)offset + iconSize * UiScale.Factor);
 
                 ImGui.EndGroup(); // End Map Group
-                ImGui.SameLine(0, 25 * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(0, 25 * UiScale.Factor);
                 ImGui.BeginGroup(); // Detail Group
 
                 DrawDetailsGroup1(state);
 
                 ImGui.Text(RelayDetailsLoc.Status.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.TextColored(statusColor, statusText);
 
                 ImGui.Text(RelayDetailsLoc.Duration.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.Text(relay.GetRemainingTimeString());
 
                 ImGui.Text(RelayDetailsLoc.Progress.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 float progress = (float)relay.Progress / 100f;
                 ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetTextLineHeight() / 2 - 2f);
-                ImGui.ProgressBar(progress, new Vector2(180, 10), string.Empty);
+                ImGui.ProgressBar(progress, new Vector2(180, 10) * UiScale.Factor, string.Empty);
 
                 ImGui.Spacing();
                 ImGui.Spacing();
@@ -564,11 +591,11 @@ namespace SonarPlugin.GUI
             var relay = state.Relay;
 
             ImGui.Text(RelayDetailsLoc.Name.GetLocString());
-            ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(detailLabelOffset * UiScale.Factor);
             ImGui.Text($"{relay.Info} ({relay.RelayKey})");
 
             ImGui.Text(RelayDetailsLoc.Level.GetLocString());
-            ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(detailLabelOffset * UiScale.Factor);
             ImGui.Text($"{relay.Info.Level}");
         }
 
@@ -577,11 +604,11 @@ namespace SonarPlugin.GUI
             var relay = state.Relay;
 
             ImGui.Text(MainWindowLoc.LocationDetail.GetLocString());
-            ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(detailLabelOffset * UiScale.Factor);
             ImGui.Text($"{relay.GetFlagString()} i{relay.InstanceId}");
 
             ImGui.Text(RelayDetailsLoc.World.GetLocString());
-            ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(detailLabelOffset * UiScale.Factor);
             ImGui.Text($"{relay.GetWorld()}");
         }
 
@@ -592,37 +619,37 @@ namespace SonarPlugin.GUI
                 DateTime dt;
 
                 ImGui.Text(RelayDetailsLoc.LastFound.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 dt = state.GetLastFound();
                 ImGui.Text($"{dt.ToLocalTime().ToShortDateString()} {dt.ToLocalTime().ToShortTimeString()}");
 
                 ImGui.Text(RelayDetailsLoc.LastSeen.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 dt = state.GetLastSeen();
                 ImGui.Text($"{dt.ToLocalTime().ToShortDateString()} {dt.ToLocalTime().ToShortTimeString()}");
 
                 ImGui.Text(RelayDetailsLoc.LastKilled.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 dt = state.GetLastKilled();
                 ImGui.Text($"{dt.ToLocalTime().ToShortDateString()} {dt.ToLocalTime().ToShortTimeString()}");
 
                 ImGui.Text(RelayDetailsLoc.LastHealthy.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 dt = state.GetLastUntouched();
                 ImGui.Text($"{dt.ToLocalTime().ToShortDateString()} {dt.ToLocalTime().ToShortTimeString()}");
 
                 ImGui.Text(RelayDetailsLoc.Players.GetLocString());
-                ImGui.SameLine(detailLabelOffset * ImGui.GetIO().FontGlobalScale);
+                ImGui.SameLine(detailLabelOffset * UiScale.Factor);
                 ImGui.Text($"{state.Relay.GetPlayers()}");
             }
 
-            ImGui.Dummy(new Vector2(0.0f, 10.0f) * ImGui.GetIO().FontGlobalScale);
+            ImGui.Dummy(new Vector2(0.0f, 10.0f) * UiScale.Factor);
 
             // Send hunt to chat with link
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, ColorPalette.LightOrange);
             ImGui.PushID($"SonarFlag{relay.GetRelayType()}{relay.RelayKey}");
-            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.MapMarkerAlt), (new Vector2(40.0f, 0.0f)) * ImGui.GetIO().FontGlobalScale))
+            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.MapMarkerAlt), (new Vector2(40.0f, 0.0f)) * UiScale.Factor))
             {
                 this.PerformClickAction(state, ClickAction.Chat);
             }
@@ -634,13 +661,13 @@ namespace SonarPlugin.GUI
                 ImGui.SetTooltip(MainWindowLoc.DetailFlagToolTip.GetLocString());
             }
 
-            ImGui.SameLine(0, 10 * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(0, 10 * UiScale.Factor);
 
             // Set flag to hunt location and open map
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, ColorPalette.LightOrange);
             ImGui.PushID($"SonarMap{relay.GetRelayType()}{relay.RelayKey}");
-            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.MapMarked), (new Vector2(40.0f, 0.0f)) * ImGui.GetIO().FontGlobalScale))
+            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.MapMarked), (new Vector2(40.0f, 0.0f)) * UiScale.Factor))
             {
                 this.PerformClickAction(state, ClickAction.Map);
             }
@@ -652,13 +679,13 @@ namespace SonarPlugin.GUI
                 ImGui.SetTooltip(MainWindowLoc.DetailMapToolTip.GetLocString());
             }
 
-            ImGui.SameLine(0, 10 * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(0, 10 * UiScale.Factor);
 
             // Teleport
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, ColorPalette.LightOrange);
             ImGui.PushID($"SonarTeleport{relay.GetRelayType()}{relay.RelayKey}");
-            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.Diamond), (new Vector2(40.0f, 0.0f)) * ImGui.GetIO().FontGlobalScale))
+            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.Diamond), (new Vector2(40.0f, 0.0f)) * UiScale.Factor))
             {
                 this.PerformClickAction(state, ClickAction.Teleport);
             }
@@ -670,13 +697,13 @@ namespace SonarPlugin.GUI
                 ImGui.SetTooltip(MainWindowLoc.DetailTeleportToolTip.GetLocString());
             }
 
-            ImGui.SameLine(0, 10 * ImGui.GetIO().FontGlobalScale);
+            ImGui.SameLine(0, 10 * UiScale.Factor);
 
             // Delete hunt from list until next update
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, ColorPalette.LightRed);
             ImGui.PushID($"SonarRemove{relay.GetRelayType()}{relay.RelayKey}");
-            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.Times), (new Vector2(40.0f, 0.0f)) * ImGui.GetIO().FontGlobalScale))
+            if (ImGui.Button(FontAwesomeExtensions.ToIconString(FontAwesomeIcon.Times), (new Vector2(40.0f, 0.0f)) * UiScale.Factor))
             {
                 this.PerformClickAction(state, ClickAction.Remove);
             }

@@ -52,7 +52,7 @@ namespace SonarPlugin.Events.Providers
                 .Select(zone => zone.Id)
                 .ToFrozenSet();
 
-            this.Logger.LogInformation("Cosmic event provider constructed");
+            this.Logger.LogDebug("Cosmic event provider constructed");
             this.Logger.LogDebug("Detected Cosmic Zones: {zones}", string.Join(", ", this._cosmicZoneIds.Select(zoneId => Database.Zones.TryGetValue(zoneId, out var zone) ? $"{zone.Name} ({zone.Id})" : $"{zoneId}")));
         }
 
@@ -151,7 +151,7 @@ namespace SonarPlugin.Events.Providers
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            this.Framework.Tick += this.FrameworkTick;
+            // 刻意不訂 Tick：上游還沒做完，每 400 ms 讀原生 agent 的結果沒有任何人用。上游補完再開。
             return Task.CompletedTask;
         }
 

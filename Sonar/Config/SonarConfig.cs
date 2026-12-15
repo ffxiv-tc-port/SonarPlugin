@@ -33,7 +33,7 @@ namespace Sonar.Config
 #if DEBUG
         public SonarLogLevel LogLevel { get; set; } = SonarLogLevel.Information; //Info
 #else
-        public SonarLogLevel LogLevel { get; set; } = SonarLogLevel.Warning; //Warn
+        public SonarLogLevel LogLevel { get; set; } = SonarLogLevel.Information; //Info
 #endif
 
         /// <summary>Hunt reporting configuration</summary>
@@ -83,9 +83,10 @@ namespace Sonar.Config
             config.VersionUpdate();
             this.Version = config.Version;
             this.LogLevel = config.LogLevel;
-            this.HuntConfig.ReadFrom(config.HuntConfig);
-            this.FateConfig.ReadFrom(config.FateConfig);
-            this.Contribute.ReadFrom(config.Contribute);
+            // 設定檔可能明寫 null：只有那一段用預設值，不讓整份設定跟著重設。
+            this.HuntConfig.ReadFrom(config.HuntConfig ?? new());
+            this.FateConfig.ReadFrom(config.FateConfig ?? new());
+            this.Contribute.ReadFrom(config.Contribute ?? new());
         }
 
         /// <summary>Update configuration version.</summary>
@@ -115,8 +116,7 @@ namespace Sonar.Config
                 //this.Contribute[RelayType.Hunt] = (bool)contributeAccessor.GetValue(this.HuntConfig)!;
                 //this.Contribute[RelayType.Fate] = (bool)contributeAccessor.GetValue(this.FateConfig)!;
 
-                // Global contribute default to true. Not needed since that's the default but placed here for verbosity
-                this.Contribute.Global = true;
+                // 刻意不設 Contribute.Global：本 fork 回報分享預設關。缺設定段或版本 >2 都會重跑到這裡，設 true 會靜默打開。
 
                 // Receive jurisdiction got moved into SonarConfig.Server as well. This moves the config previously
                 // saved here into the server configuration.

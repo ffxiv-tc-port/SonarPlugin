@@ -25,7 +25,17 @@ namespace SonarPlugin.Utility
             else if (pluginInterface.IsTesting) return "testing";
 
             // Attempt #3 and #4: Internal name and Directory name
-            flavor = DetermineFlavorCore(pluginInterface.InternalName) ?? DetermineFlavorCore(pluginInterface.AssemblyLocation.Directory?.Name);
+            flavor = DetermineFlavorCore(pluginInterface.InternalName);
+            if (flavor is not null) return flavor;
+
+            // 從插件庫安裝時目錄名就是版本號，不是 flavor。
+            var directoryName = pluginInterface.AssemblyLocation.Directory?.Name;
+            if (Version.TryParse(directoryName, out _))
+            {
+                logger.Debug("Installed from a plugin repository, no flavor");
+                return null;
+            }
+            flavor = DetermineFlavorCore(directoryName);
             if (flavor is not null) return flavor;
 
             // Attempt #5: Give up

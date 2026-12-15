@@ -12,7 +12,7 @@ namespace SonarPlugin.Events
     [SingletonReuse]
     public sealed class SonarEventManager
     {
-        private ImmutableArray<object> _handlers;
+        private ImmutableArray<object> _handlers = []; // default 的 ImmutableArray 一 Add 就擲 NullReferenceException
 
         private ILogger Logger { get; }
         public SonarEventManager(ILogger<SonarEventManager> logger)

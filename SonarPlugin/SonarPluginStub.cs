@@ -31,15 +31,17 @@ namespace SonarPlugin
 
         private IDalamudPluginInterface PluginInterface { get; }
         private ICommandManager Commands { get; }
-        private IChatGui Chat { get; }
         private IPluginLog Logger { get; }
 
-        public SonarPluginStub(IDalamudPluginInterface pluginInterface, ICommandManager commands, IChatGui chat, IPluginLog logger)
+        /// <summary>Chat output funnel, shared with the loaded plugin through the IoC container.</summary>
+        public ChatQueue ChatQueue { get; }
+
+        public SonarPluginStub(IDalamudPluginInterface pluginInterface, ICommandManager commands, IChatGui chat, IPluginLog logger, IFramework framework)
         {
             this.PluginInterface = pluginInterface;
             this.Commands = commands;
-            this.Chat = chat;
             this.Logger = logger;
+            this.ChatQueue = new(chat, framework, logger);
             
             this.Logger.Debug("Initializing Sonar [Stub]");
             this.PluginInterface = pluginInterface;
@@ -65,24 +67,29 @@ namespace SonarPlugin
             this.Commands.AddHandler("/sonarunload", new CommandInfo(this.SonarUnloadCommand) { HelpMessage = "Turn off / disable Sonar", ShowInHelp = false });
             this.Commands.AddHandler("/sonarreload", new CommandInfo(this.SonarReloadCommand) { HelpMessage = "Reload Sonar", ShowInHelp = false });
 
-            this.InitializeSonar();
+            // Constructed synchronously by Dalamud on plugin load; InitializeSonar() blocks on
+            // network connect via StartServices(), so it must not run inline here. Same
+            // backgrounding pattern already used by SonarLoadCommand below.
+            Task.Factory.StartNew(this.InitializeSonar, CancellationToken.None, TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
         }
+
+        private static string LoadCommandsWarning => CheapLoc.Loc.Localize("SonarLoadCommandsWarning", "WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! To disable Sonar use the Dalamud plugin installer; to connect, use \"Connect to Sonar server\" in the Sonar settings.");
 
         private void SonarLoadCommand(string? _ = null, string? __ = null)
         {
-            this.Chat.PrintError("WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! Use /sonaron, /sonaroff, /sonarenable and /sonardisable instead.");
+            this.PrintErrorOnFramework(LoadCommandsWarning);
             Task.Factory.StartNew(this.InitializeSonar, CancellationToken.None, TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
         }
 
         private void SonarUnloadCommand(string? _ = null, string? __ = null)
         {
-            this.Chat.PrintError("WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! Use /sonaron, /sonaroff, /sonarenable and /sonardisable instead.");
+            this.PrintErrorOnFramework(LoadCommandsWarning);
             Task.Factory.StartNew(this.DestroySonar, CancellationToken.None, TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
         }
 
         private void SonarReloadCommand(string? _ = null, string? __ = null)
         {
-            this.Chat.PrintError("WARNING: /sonarload, /sonarunload and /sonarreload are not yet fixed! Use /sonaron, /sonaroff, /sonarenable and /sonardisable instead.");
+            this.PrintErrorOnFramework(LoadCommandsWarning);
 #if !DEBUG
             return; // TODO: Remove once fixed
 #endif
@@ -92,6 +99,7 @@ namespace SonarPlugin
         private void InitializeSonar()
         {
             if (Volatile.Read(ref this._disposed)) return;
+
             lock (this._pluginLock)
             {
                 if (this.Plugin is not null) return;
@@ -123,7 +131,7 @@ namespace SonarPlugin
                 try
                 {
                     this.Logger.Debug("Stopping Sonar");
-                    this.Plugin.StopServices();
+                    if (!this.Plugin.StopServices()) this.Logger.Warning("Timed out waiting for Sonar services to stop; continuing with disposal");
                     this.Plugin.Dispose();
                     this.Plugin = null;
                 }
@@ -146,6 +154,15 @@ namespace SonarPlugin
             this.InitializeSonar();
         }
 
+        /// <summary>
+        /// Queues an error line to be printed on the framework thread. <see cref="IChatGui"/>'s
+        /// Print methods enqueue onto a queue that only the framework thread drains, and this
+        /// class talks to chat from background tasks (load and unload both run on one). The
+        /// queue also keeps consecutive lines in order, which one hop per line would not - see
+        /// <c>ChatQueue</c>.
+        /// </summary>
+        private void PrintErrorOnFramework(string message) => this.ChatQueue.PrintError(message);
+
         public void ShowError(Exception ex, string action = "initialized", bool isAsync = false)
         {
             var header = $"Sonar could not be {action} {(isAsync ? "in async context" : "")}";
@@ -154,7 +171,7 @@ namespace SonarPlugin
             var contact = "If this problem persist report it to https://discord.gg/K7y24Rr";
 
             this.Logger.Error(header);
-            this.Chat.PrintError(header);
+            this.PrintErrorOnFramework(header);
 
             try { if (ex is AggregateException aex) ex = aex.Flatten(); } catch { /* Swallow */ }
             this.Logger.Error($"{ex}");
@@ -171,13 +188,13 @@ namespace SonarPlugin
                 }
             }
             catch (Exception ex2) { this.Logger.Error(ex2, string.Empty); }
-            this.Chat.PrintError(dalamud);
+            this.PrintErrorOnFramework(dalamud);
 
             this.Logger.Error(footer);
-            this.Chat.PrintError(footer);
+            this.PrintErrorOnFramework(footer);
 
             this.Logger.Error(contact);
-            this.Chat.PrintError(contact);
+            this.PrintErrorOnFramework(contact);
         }
 
         [SuppressMessage("Minor Code Smell", "S3458", Justification = "Clarity")]
@@ -185,15 +202,12 @@ namespace SonarPlugin
         {
             if (Interlocked.CompareExchange(ref this._disposed, true, false)) return;
 
-            this.Commands.RemoveHandler("/sonaron");
-            this.Commands.RemoveHandler("/sonarenable");
-
-            this.Commands.RemoveHandler("/sonaroff");
-            this.Commands.RemoveHandler("/sonardisable");
-
-            this.Commands.RemoveHandler("/sonarreload");
-
+            // The commands added in the constructor are removed by Dalamud's plugin-scoped
+            // ICommandManager when this plugin's service scope is disposed, after Dispose().
             this.DestroySonar();
+
+            // After DestroySonar, so the report it queues on failure still gets flushed.
+            this.ChatQueue.Dispose();
 
             GC.SuppressFinalize(this);
         }

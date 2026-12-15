@@ -100,7 +100,7 @@ namespace Sonar.Config
         {
             this.DefaultJurisdiction = config.DefaultJurisdiction;
             this.Jurisdiction.Clear();
-            this.Jurisdiction.AddRange(config.Jurisdiction);
+            this.Jurisdiction.AddRange(config.Jurisdiction ?? []);
             for (var attempt = 0; attempt < 3 && !this.Sanitize(); attempt++) { /* Empty */ }
             base.ReadFrom(config);
         }

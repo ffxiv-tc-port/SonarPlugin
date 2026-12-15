@@ -28,7 +28,11 @@ namespace SonarPlugin.Sounds
 {
     [ExportMany]
     [SingletonReuse]
-    public sealed class SoundEngine
+    /// <remarks>
+    /// 播放一律在框架執行緒：伺服器回報的通知從 socket 執行緒進來，遊戲音效函式與 <see cref="AudioPlaybackEngine"/>
+    /// 的快取都不能跨執行緒呼叫 ⇒ 不在框架執行緒時排進佇列、下一幀播。卸載後佇列清空不播。
+    /// </remarks>
+    public sealed class SoundEngine : IDisposable
     {
         private static readonly Regex s_soundRegex = new(@"^sound:(?<id>\d+)$", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
         private static readonly Regex s_resourceRegex = new(@"^res:(?<name>.*)$", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture);
@@ -38,14 +42,18 @@ namespace SonarPlugin.Sounds
 
         private GameData GameData { get; }
         private AudioPlaybackEngine AudioEngine { get; }
+        private IFramework Framework { get; }
         private IPluginLog Logger { get; }
+        private readonly ConcurrentQueue<string> _pending = new();
+        private int _disposed; // Interlocked
         public ImmutableArray<string> Sounds { get; }
         public ImmutableArray<string> SoundNames { get; }
 
-        public SoundEngine(GameData gameData, AudioPlaybackEngine audioEngine, IPluginLog logger)
+        public SoundEngine(GameData gameData, AudioPlaybackEngine audioEngine, IFramework framework, IPluginLog logger)
         {
             this.GameData = gameData;
             this.AudioEngine = audioEngine;
+            this.Framework = framework;
             this.Logger = logger;
 
             this.Sounds = [..this.Ctor_InitializeSounds(), ..Ctor_InitializeSoundResources()];
@@ -56,6 +64,23 @@ namespace SonarPlugin.Sounds
             {
                 this.Logger.Verbose(" - {sound} => {name}", this.Sounds[index], this.SoundNames[index]);
             }
+
+            this.Framework.Update += this.Framework_Update; // 最後才訂：建構途中擲例外不留下訂閱
+        }
+
+        private void Framework_Update(IFramework framework)
+        {
+            while (Volatile.Read(ref this._disposed) == 0 && this._pending.TryDequeue(out var sound))
+            {
+                this.PlaySoundCore(sound);
+            }
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref this._disposed, 1) != 0) return;
+            this.Framework.Update -= this.Framework_Update;
+            this._pending.Clear();
         }
 
         private async Task DebugSounds()
@@ -104,7 +129,16 @@ namespace SonarPlugin.Sounds
             return this.PlaySound(config.Sound);
         }
 
-        public unsafe bool PlaySound(string sound)
+        /// <returns>框架執行緒上：是否播放成功；其他執行緒：已排進下一幀（卸載後回 <see langword="false"/>）。</returns>
+        public bool PlaySound(string sound)
+        {
+            if (Volatile.Read(ref this._disposed) != 0) return false;
+            if (this.Framework.IsInFrameworkUpdateThread) return this.PlaySoundCore(sound);
+            this._pending.Enqueue(sound);
+            return true;
+        }
+
+        private unsafe bool PlaySoundCore(string sound)
         {
             if (TryParseSoundId(sound, out var id))
             {

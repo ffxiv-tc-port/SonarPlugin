@@ -115,12 +115,12 @@ namespace Sonar.Config
         public void ReadFrom(HuntConfig config)
         {
             this.Jurisdiction.Clear();
-            foreach (var (expansion, expansionJurisdiction) in config.Jurisdiction)
+            foreach (var (expansion, expansionJurisdiction) in config.Jurisdiction ?? [])
             {
-                this.Jurisdiction.Add(expansion, new(expansionJurisdiction));
+                this.Jurisdiction.Add(expansion, new(expansionJurisdiction ?? []));
             }
             this.JurisdictionOverride.Clear();
-            this.JurisdictionOverride.AddRange(config.JurisdictionOverride);
+            this.JurisdictionOverride.AddRange(config.JurisdictionOverride ?? []);
             for (var attempt = 0; attempt < 3 && !this.Sanitize(); attempt++) { /* Empty */ }
             base.ReadFrom(config);
         }

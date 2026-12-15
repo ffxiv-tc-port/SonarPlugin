@@ -136,11 +136,6 @@ namespace Sonar.Relays
         /// <summary>
         /// Check if this hunt hp roughly equals another's hp
         /// </summary>
-        public bool HpPercentRoughlyEquals(HuntRelay relay) => this.HpPercentRoughlyEquals(relay.Progress);
-
-        /// <summary>
-        /// Check if this hunt hp roughly equals another's hp
-        /// </summary>
         [SuppressMessage("Major Bug", "S1244", Justification = "Intended")]
         public bool HpPercentRoughlyEquals(float otherHpPercent)
         {
